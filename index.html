@@ -1,0 +1,637 @@
+<!DOCTYPE html>
+<html lang="sk">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Audit sociálnych sietí</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --ig: #E1306C;
+    --fb: #1877F2;
+    --li: #0A66C2;
+    --ok: #22C55E;
+    --warn: #F59E0B;
+    --bg: #F7F6F2;
+    --surface: #FFFFFF;
+    --text: #1A1A1A;
+    --muted: #6B6B6B;
+    --border: #E5E4DF;
+    --radius: 14px;
+  }
+
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    padding: 0;
+  }
+
+  /* HEADER */
+  .header {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 28px 32px 24px;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+  .header-inner {
+    max-width: 760px;
+    margin: 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+  .header h1 {
+    font-size: 17px;
+    font-weight: 600;
+    letter-spacing: -0.3px;
+  }
+  .header p {
+    font-size: 13px;
+    color: var(--muted);
+    margin-top: 2px;
+  }
+  .total-score {
+    font-family: 'DM Mono', monospace;
+    font-size: 13px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 6px 14px;
+    color: var(--muted);
+  }
+  .total-score span {
+    font-weight: 500;
+    color: var(--text);
+  }
+
+  /* PLATFORM TABS */
+  .tabs {
+    max-width: 760px;
+    margin: 28px auto 0;
+    padding: 0 32px;
+    display: flex;
+    gap: 8px;
+  }
+  .tab-btn {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 20px;
+    border-radius: 10px;
+    border: 1.5px solid var(--border);
+    background: var(--surface);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.18s ease;
+    color: var(--muted);
+  }
+  .tab-btn:hover { border-color: #ccc; color: var(--text); }
+  .tab-btn.active[data-platform="ig"] { background: #FFF0F5; border-color: var(--ig); color: var(--ig); }
+  .tab-btn.active[data-platform="fb"] { background: #EFF5FF; border-color: var(--fb); color: var(--fb); }
+  .tab-btn.active[data-platform="li"] { background: #EDF3FB; border-color: var(--li); color: var(--li); }
+  .tab-dot {
+    width: 8px; height: 8px; border-radius: 50%;
+  }
+  .tab-btn[data-platform="ig"] .tab-dot { background: var(--ig); }
+  .tab-btn[data-platform="fb"] .tab-dot { background: var(--fb); }
+  .tab-btn[data-platform="li"] .tab-dot { background: var(--li); }
+  .tab-score {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    background: var(--bg);
+    border-radius: 5px;
+    padding: 2px 6px;
+    color: var(--muted);
+  }
+
+  /* PANELS */
+  .panels { max-width: 760px; margin: 20px auto 60px; padding: 0 32px; }
+  .panel { display: none; }
+  .panel.active { display: block; }
+
+  /* SCORE BAR */
+  .score-bar-wrap {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 20px 24px;
+    margin-bottom: 20px;
+    display: flex;
+    align-items: center;
+    gap: 20px;
+  }
+  .score-circle {
+    width: 64px; height: 64px;
+    border-radius: 50%;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    flex-shrink: 0;
+    border: 3px solid var(--border);
+    transition: border-color 0.3s;
+  }
+  .score-circle .num {
+    font-family: 'DM Mono', monospace;
+    font-size: 20px;
+    font-weight: 500;
+    line-height: 1;
+  }
+  .score-circle .denom {
+    font-size: 11px;
+    color: var(--muted);
+    margin-top: 1px;
+  }
+  .score-right { flex: 1; }
+  .score-label { font-size: 14px; font-weight: 500; margin-bottom: 8px; }
+  .progress-track {
+    height: 6px;
+    background: var(--bg);
+    border-radius: 99px;
+    overflow: hidden;
+  }
+  .progress-fill {
+    height: 100%;
+    border-radius: 99px;
+    width: 0%;
+    transition: width 0.4s ease;
+  }
+  .score-note { font-size: 12px; color: var(--muted); margin-top: 6px; }
+
+  /* CHECKLIST */
+  .checklist { display: flex; flex-direction: column; gap: 8px; }
+
+  .check-item {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px 18px;
+    display: flex;
+    align-items: flex-start;
+    gap: 14px;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    user-select: none;
+  }
+  .check-item:hover { border-color: #ccc; }
+  .check-item.checked { background: #F6FEF9; border-color: #BBF7D0; }
+
+  .checkbox {
+    width: 22px; height: 22px;
+    border-radius: 6px;
+    border: 1.5px solid var(--border);
+    flex-shrink: 0;
+    margin-top: 1px;
+    display: flex; align-items: center; justify-content: center;
+    transition: all 0.15s;
+    background: var(--bg);
+  }
+  .check-item.checked .checkbox {
+    background: var(--ok);
+    border-color: var(--ok);
+  }
+  .checkmark {
+    display: none;
+    width: 12px; height: 9px;
+  }
+  .checkmark path { stroke: white; stroke-width: 2; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+  .check-item.checked .checkmark { display: block; }
+
+  .check-num {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    color: var(--muted);
+    min-width: 18px;
+    margin-top: 3px;
+  }
+
+  .check-content { flex: 1; }
+  .check-title {
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 1.4;
+    margin-bottom: 3px;
+  }
+  .check-item.checked .check-title { color: var(--muted); text-decoration: line-through; }
+  .check-desc {
+    font-size: 12px;
+    color: var(--muted);
+    line-height: 1.5;
+  }
+
+  /* RESET BTN */
+  .reset-row {
+    margin-top: 16px;
+    display: flex;
+    justify-content: flex-end;
+  }
+  .reset-btn {
+    font-family: 'DM Sans', sans-serif;
+    font-size: 12px;
+    color: var(--muted);
+    background: none;
+    border: none;
+    cursor: pointer;
+    padding: 4px 0;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  .reset-btn:hover { color: var(--text); }
+
+  @media (max-width: 600px) {
+    .header { padding: 20px 18px 16px; }
+    .tabs { padding: 0 18px; }
+    .panels { padding: 0 18px; }
+    .tab-btn { padding: 8px 14px; font-size: 13px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-inner">
+    <div>
+      <h1>Audit profilu na sociálnych sieťach</h1>
+      <p>Skontroluj si každý ukazovateľ a zisti, kde máš medzery.</p>
+    </div>
+    <div class="total-score">Celkovo: <span id="total-display">0 / 30</span></div>
+  </div>
+</div>
+
+<div class="tabs">
+  <button class="tab-btn active" data-platform="ig" onclick="switchTab('ig')">
+    <span class="tab-dot"></span> Instagram <span class="tab-score" id="tab-score-ig">0/10</span>
+  </button>
+  <button class="tab-btn" data-platform="fb" onclick="switchTab('fb')">
+    <span class="tab-dot"></span> Facebook <span class="tab-score" id="tab-score-fb">0/10</span>
+  </button>
+  <button class="tab-btn" data-platform="li" onclick="switchTab('li')">
+    <span class="tab-dot"></span> LinkedIn <span class="tab-score" id="tab-score-li">0/10</span>
+  </button>
+</div>
+
+<div class="panels">
+
+  <!-- INSTAGRAM -->
+  <div class="panel active" id="panel-ig">
+    <div class="score-bar-wrap">
+      <div class="score-circle" id="circle-ig">
+        <span class="num" id="score-ig">0</span>
+        <span class="denom">z 10</span>
+      </div>
+      <div class="score-right">
+        <div class="score-label" id="label-ig">Začni zaškrtávať položky</div>
+        <div class="progress-track">
+          <div class="progress-fill" id="bar-ig" style="background: var(--ig);"></div>
+        </div>
+        <div class="score-note" id="note-ig">Každá položka = 1 bod</div>
+      </div>
+    </div>
+    <div class="checklist" id="list-ig">
+      <div class="check-item" onclick="toggle(this,'ig')">
+        <div class="checkbox"><svg class="checkmark" viewBox="0 0 12 9"><path d="M1 4.5L4.5 8L11 1"/></svg></div>
+        <span class="check-num">01</span>
+        <div class="check-content">
+          <div class="check-title">Profilová fotografia</div>
+          <div class="check-desc">Jasná tvár alebo logo, min. 300×300 px, rozpoznateľná aj v malom kruhu</div>
+        </div>
+      </div>
+      <div class="check-item" onclick="toggle(this,'ig')">
+        <div class="checkbox"><svg class="checkmark" viewBox="0 0 12 9"><path d="M1 4.5L4.5 8L11 1"/></svg></div>
+        <span class="check-num">02</span>
+        <div class="check-content">
+          <div class="check-title">Meno účtu obsahuje kľúčové slovo</div>
+          <div class="check-desc">Napr. @katarina_trener — nie @kk2024. Zákazník vie hneď čo robíš.</div>
+        </div>
+      </div>
+      <div class="check-item" onclick="toggle(this,'ig')">
+        <div class="checkbox"><svg class="checkmark" viewBox="0 0 12 9"><path d="M1 4.5L4.5 8L11 1"/></svg></div>
+        <span class="check-num">03</span>
+        <div class="check-content">
+          <div class="check-title">Bio má štruktúru: KTO · KOMU · ČO · CTA</div>
+          <div class="check-desc">Každý riadok plní funkciu — kto si, komu pomáhaš, čo získajú, čo majú urobiť</div>
+        </div>
+      </div>
+      <div class="check-item" onclick="toggle(this,'ig')">
+        <div class="checkbox"><svg class="checkmark" viewBox="0 0 12 9"><path d="M1 4.5L4.5 8L11 1"/></svg></div>
+        <span class="check-num">04</span>
+        <div class="check-content">
+          <div class="check-title">Bio — max 150 znakov, konkrétne</div>
+          <div class="check-desc">Žiadne „milovníčka kávy a cestovania" — iba to, čo je relevantné pre zákazníka</div>
+        </div>
+      </div>
+      <div class="check-item" onclick="toggle(this,'ig')">
+        <div class="checkbox"><svg class="checkmark" viewBox="0 0 12 9"><path d="M1 4.5L4.5 8L11 1"/></svg></div>
+        <span class="check-num">05</span>
+        <div class="check-content">
+          <div class="check-title">Link v bio smeruje na konkrétnu akciu</div>
+          <div class="check-desc">Nie len homepage — ale prihlasovací formulár, lead magnet, objednávka, konzultácia</div>
+        </div>
+      </div>
+      <div class="check-item" onclick="toggle(this,'ig')">
+        <div class="checkbox"><svg class="checkmark" viewBox="0 0 12 9"><path d="M1 4.5L4.5 8L11 1"/></svg></div>
+        <span class="check-num">06</span>
+        <div class="check-content">
+          <div class="check-title">Highlight covers — konzistentné farby, čitateľné titulky</div>
+          <div class="check-desc">Rovnaký štýl ikon/farieb, titulky sú zrozumiteľné na prvý pohľad</div>
+        </div>
+      </div>
+      <div class="check-item" onclick="toggle(this,'ig')">
+        <div class="checkbox"><svg class="checkmark" viewBox="0 0 12 9"><path d="M1 4.5L4.5 8L11 1"/></svg></div>
+        <span class="check-num">07</span>
+        <div class="check-content">
+          <div class="check-title">Prvých 9 príspevkov — vizuálne konzistentné</div>
+          <div class="check-desc">Grid pôsobí uceleným dojmom a hovorí o tom, kto si a čomu sa venuješ</div>
+        </div>
+      </div>
+      <div class="check-item" onclick="toggle(this,'ig')">
+        <div class="checkbox"><svg class="checkmark" viewBox="0 0 12 9"><path d="M1 4.5L4.5 8L11 1"/></svg></div>
+        <span class="check-num">08</span>
+        <div class="check-content">
+          <div class="check-title">Story archív (Highlights) — zákazník vie kto si bez scrollovania</div>
+          <div class="check-desc">Odporúčané: O mne · Spolupráca · Recenzie · Výsledky</div>
+        </div>
+      </div>
+      <div class="check-item" onclick="toggle(this,'ig')">
+        <div class="checkbox"><svg class="checkmark" viewBox="0 0 12 9"><path d="M1 4.5L4.5 8L11 1"/></svg></div>
+        <span class="check-num">09</span>
+        <div class="check-content">
+          <div class="check-title">Posledný príspevok nie je starší ako 2 týždne</div>
+          <div class="check-desc">Opustený profil odpudzuje — aj keď je obsah kvalitný, pôsobí nedôveryhodne</div>
+        </div>
+      </div>
+      <div class="check-item" onclick="toggle(this,'ig')">
+        <div class="checkbox"><svg class="checkmark" viewBox="0 0 12 9"><path d="M1 4.5L4.5 8L11 1"/></svg></div>
+        <span class="check-num">10</span>
+        <div class="check-content">
+          <div class="check-title">Typ účtu: Profesionálny (Tvorca alebo Biznis)</div>
+          <div class="check-desc">Osobný účet nedáva prístup k štatistikám. Biznis = plné dáta + možnosť reklamy</div>
+        </div>
+      </div>
+    </div>
+    <div class="reset-row"><button class="reset-btn" onclick="resetPanel('ig')">Resetovať Instagram</button></div>
+  </div>
+
+  <!-- FACEBOOK -->
+  <div class="panel" id="panel-fb">
+    <div class="score-bar-wrap">
+      <div class="score-circle" id="circle-fb">
+        <span class="num" id="score-fb">0</span>
+        <span class="denom">z 10</span>
+      </div>
+      <div class="score-right">
+        <div class="score-label" id="label-fb">Začni zaškrtávať položky</div>
+        <div class="progress-track">
+          <div class="progress-fill" id="bar-fb" style="background: var(--fb);"></div>
+        </div>
+        <div class="score-note" id="note-fb">Každá položka = 1 bod</div>
+      </div>
+    </div>
+    <div class="checklist" id="list-fb">
+      <div class="check-item" onclick="toggle(this,'fb')">
+        <div class="checkbox"><svg class="checkmark" viewBox="0 0 12 9"><path d="M1 4.5L4.5 8L11 1"/></svg></div>
+        <span class="check-num">01</span>
+        <div class="check-content">
+          <div class="check-title">Profilová fotografia stránky</div>
+          <div class="check-desc">Logo alebo tvár, ostré a rozpoznateľné aj v malom formáte (180×180 px min.)</div>
+        </div>
+      </div>
+      <div class="check-item" onclick="toggle(this,'fb')">
+        <div class="checkbox"><svg class="checkmark" viewBox="0 0 12 9"><path d="M1 4.5L4.5 8L11 1"/></svg></div>
+        <span class="check-num">02</span>
+        <div class="check-content">
+          <div class="check-title">Cover foto / banner využíva celú plochu</div>
+          <div class="check-desc">820×312 px, obsahuje čo robíš alebo aktuálnu ponuku — nie prázdne miesto</div>
+        </div>
+      </div>
+      <div class="check-item" onclick="toggle(this,'fb')">
+        <div class="checkbox"><svg class="checkmark" viewBox="0 0 12 9"><path d="M1 4.5L4.5 8L11 1"/></svg></div>
+        <span class="check-num">03</span>
+        <div class="check-content">
+          <div class="check-title">Názov stránky je jasný a obsahuje kľúčové slovo</div>
+          <div class="check-desc">Zákazník hneď vie čo stránka ponúka — nie len meno bez kontextu</div>
+        </div>
+      </div>
+      <div class="check-item" onclick="toggle(this,'fb')">
+        <div class="checkbox"><svg class="checkmark" viewBox="0 0 12 9"><path d="M1 4.5L4.5 8L11 1"/></svg></div>
+        <span class="check-num">04</span>
+        <div class="check-content">
+          <div class="check-title">Sekcia „O nás" je vyplnená — konkrétne, nie vágne</div>
+          <div class="check-desc">Popis, kategória, webová stránka, kontakt, otváracie hodiny (ak relevantné)</div>
+        </div>
+      </div>
+      <div class="check-item" onclick="toggle(this,'fb')">
+        <div class="checkbox"><svg class="checkmark" viewBox="0 0 12 9"><path d="M1 4.5L4.5 8L11 1"/></svg></div>
+        <span class="check-num">05</span>
+        <div class="check-content">
+          <div class="check-title">Tlačidlo CTA je nastavené (Kontaktovať / Rezervovať / Navštíviť web)</div>
+          <div class="check-desc">Modré tlačidlo pod bannerom — využívaj ho na konkrétnu akciu, nie len „Páči sa mi"</div>
+        </div>
+      </div>
+      <div class="check-item" onclick="toggle(this,'fb')">
+        <div class="checkbox"><svg class="checkmark" viewBox="0 0 12 9"><path d="M1 4.5L4.5 8L11 1"/></svg></div>
+        <span class="check-num">06</span>
+        <div class="check-content">
+          <div class="check-title">URL stránky je upravená (nie číslo)</div>
+          <div class="check-desc">facebook.com/tvojeznacka — nie facebook.com/pages/123456789. Nastaviť v Meta Suite.</div>
+        </div>
+      </div>
+      <div class="check-item" onclick="toggle(this,'fb')">
+        <div class="checkbox"><svg class="checkmark" viewBox="0 0 12 9"><path d="M1 4.5L4.5 8L11 1"/></svg></div>
+        <span class="check-num">07</span>
+        <div class="check-content">
+          <div class="check-title">Pinnutý príspevok — aktuálny a relevantný</div>
+          <div class="check-desc">Prvý dojem po vstupe na stránku. Mal by predstavovať teba, ponuku alebo akciu.</div>
+        </div>
+      </div>
+      <div class="check-item" onclick="toggle(this,'fb')">
+        <div class="checkbox"><svg class="checkmark" viewBox="0 0 12 9"><path d="M1 4.5L4.5 8L11 1"/></svg></div>
+        <span class="check-num">08</span>
+        <div class="check-content">
+          <div class="check-title">Pravidelná aktivita — aspoň 2× týždenne</div>
+          <div class="check-desc">Stránky bez aktivity klesajú v dosahu. Posledný príspevok nie starší ako 2 týždne.</div>
+        </div>
+      </div>
+      <div class="check-item" onclick="toggle(this,'fb')">
+        <div class="checkbox"><svg class="checkmark" viewBox="0 0 12 9"><path d="M1 4.5L4.5 8L11 1"/></svg></div>
+        <span class="check-num">09</span>
+        <div class="check-content">
+          <div class="check-title">Recenzie sú zapnuté a existuje aspoň niekoľko hodnotení</div>
+          <div class="check-desc">Recenzie budujú dôveru. Ak ich nemáš, požiadaj spokojných zákazníkov.</div>
+        </div>
+      </div>
+      <div class="check-item" onclick="toggle(this,'fb')">
+        <div class="checkbox"><svg class="checkmark" viewBox="0 0 12 9"><path d="M1 4.5L4.5 8L11 1"/></svg></div>
+        <span class="check-num">10</span>
+        <div class="check-content">
+          <div class="check-title">Typ stránky je Biznis / Značka (nie Osobný profil)</div>
+          <div class="check-desc">Len stránka dáva prístup k štatistikám, reklame a plnohodnotnému Meta Suite</div>
+        </div>
+      </div>
+    </div>
+    <div class="reset-row"><button class="reset-btn" onclick="resetPanel('fb')">Resetovať Facebook</button></div>
+  </div>
+
+  <!-- LINKEDIN -->
+  <div class="panel" id="panel-li">
+    <div class="score-bar-wrap">
+      <div class="score-circle" id="circle-li">
+        <span class="num" id="score-li">0</span>
+        <span class="denom">z 10</span>
+      </div>
+      <div class="score-right">
+        <div class="score-label" id="label-li">Začni zaškrtávať položky</div>
+        <div class="progress-track">
+          <div class="progress-fill" id="bar-li" style="background: var(--li);"></div>
+        </div>
+        <div class="score-note" id="note-li">Každá položka = 1 bod</div>
+      </div>
+    </div>
+    <div class="checklist" id="list-li">
+      <div class="check-item" onclick="toggle(this,'li')">
+        <div class="checkbox"><svg class="checkmark" viewBox="0 0 12 9"><path d="M1 4.5L4.5 8L11 1"/></svg></div>
+        <span class="check-num">01</span>
+        <div class="check-content">
+          <div class="check-title">Profilová fotografia — profesionálna, jasná tvár</div>
+          <div class="check-desc">Svetlé pozadie, tvár zaberá 60 % plochy. Bez selfie z dovolenky alebo skupiniek.</div>
+        </div>
+      </div>
+      <div class="check-item" onclick="toggle(this,'li')">
+        <div class="checkbox"><svg class="checkmark" viewBox="0 0 12 9"><path d="M1 4.5L4.5 8L11 1"/></svg></div>
+        <span class="check-num">02</span>
+        <div class="check-content">
+          <div class="check-title">Banner (pozadie profilu) nie je predvolený modrý</div>
+          <div class="check-desc">1584×396 px. Ideálne: tvoja oblasť, kľúčové slová, alebo jednofarebná vizuálna identita</div>
+        </div>
+      </div>
+      <div class="check-item" onclick="toggle(this,'li')">
+        <div class="checkbox"><svg class="checkmark" viewBox="0 0 12 9"><path d="M1 4.5L4.5 8L11 1"/></svg></div>
+        <span class="check-num">03</span>
+        <div class="check-content">
+          <div class="check-title">Titulok obsahuje kľúčové slovo — nie len pozíciu</div>
+          <div class="check-desc">„Sales tréner | Pomáham firmám predávať bez tlaku" — nie len „Obchodný riaditeľ"</div>
+        </div>
+      </div>
+      <div class="check-item" onclick="toggle(this,'li')">
+        <div class="checkbox"><svg class="checkmark" viewBox="0 0 12 9"><path d="M1 4.5L4.5 8L11 1"/></svg></div>
+        <span class="check-num">04</span>
+        <div class="check-content">
+          <div class="check-title">Sekcia „O mne" (About) je vyplnená — hovorí ku zákazníkovi</div>
+          <div class="check-desc">Nie životopis, ale odpoveď na: čo riešiš, komu, prečo práve ty. Obsahuje CTA.</div>
+        </div>
+      </div>
+      <div class="check-item" onclick="toggle(this,'li')">
+        <div class="checkbox"><svg class="checkmark" viewBox="0 0 12 9"><path d="M1 4.5L4.5 8L11 1"/></svg></div>
+        <span class="check-num">05</span>
+        <div class="check-content">
+          <div class="check-title">Skúsenosti sú vyplnené s popisom (nie len názov firmy)</div>
+          <div class="check-desc">Každá pozícia má aspoň 2–3 vety o tom, čo si robil a aký výsledok priniesol</div>
+        </div>
+      </div>
+      <div class="check-item" onclick="toggle(this,'li')">
+        <div class="checkbox"><svg class="checkmark" viewBox="0 0 12 9"><path d="M1 4.5L4.5 8L11 1"/></svg></div>
+        <span class="check-num">06</span>
+        <div class="check-content">
+          <div class="check-title">Odporúčania (Recommendations) — aspoň 3</div>
+          <div class="check-desc">Referencie priamo na profile sú najsilnejší sociálny dôkaz na LinkedIn</div>
+        </div>
+      </div>
+      <div class="check-item" onclick="toggle(this,'li')">
+        <div class="checkbox"><svg class="checkmark" viewBox="0 0 12 9"><path d="M1 4.5L4.5 8L11 1"/></svg></div>
+        <span class="check-num">07</span>
+        <div class="check-content">
+          <div class="check-title">Sekcia „Zručnosti" (Skills) je vyplnená a potvrdená</div>
+          <div class="check-desc">Aspoň 5 relevantných zručností, ideálne potvrdených (endorsements) od kolegov</div>
+        </div>
+      </div>
+      <div class="check-item" onclick="toggle(this,'li')">
+        <div class="checkbox"><svg class="checkmark" viewBox="0 0 12 9"><path d="M1 4.5L4.5 8L11 1"/></svg></div>
+        <span class="check-num">08</span>
+        <div class="check-content">
+          <div class="check-title">Vlastná URL profilu je nastavená</div>
+          <div class="check-desc">linkedin.com/in/meno-priezvisko — nie náhodný reťazec číslic. Nastaviť v Upraviť profil.</div>
+        </div>
+      </div>
+      <div class="check-item" onclick="toggle(this,'li')">
+        <div class="checkbox"><svg class="checkmark" viewBox="0 0 12 9"><path d="M1 4.5L4.5 8L11 1"/></svg></div>
+        <span class="check-num">09</span>
+        <div class="check-content">
+          <div class="check-title">Aktivita — príspevok alebo komentár aspoň 1× týždenne</div>
+          <div class="check-desc">LinkedIn algoritmus uprednostňuje aktívnych. Profil bez aktivity = neviditeľný profil.</div>
+        </div>
+      </div>
+      <div class="check-item" onclick="toggle(this,'li')">
+        <div class="checkbox"><svg class="checkmark" viewBox="0 0 12 9"><path d="M1 4.5L4.5 8L11 1"/></svg></div>
+        <span class="check-num">10</span>
+        <div class="check-content">
+          <div class="check-title">Stav siete — aspoň 500 spojení v relevantnom odvetví</div>
+          <div class="check-desc">Pod 500 zobrazuje LinkedIn „menej ako 500" — pôsobí to menej dôveryhodne</div>
+        </div>
+      </div>
+    </div>
+    <div class="reset-row"><button class="reset-btn" onclick="resetPanel('li')">Resetovať LinkedIn</button></div>
+  </div>
+
+</div>
+
+<script>
+  const scores = { ig: 0, fb: 0, li: 0 };
+  const labels = {
+    ig: ['Začni zaškrtávať položky','Dobrý začiatok!','Pracuješ na tom','Polovica hotová','Skoro tam!','Výborný profil!'],
+    fb: ['Začni zaškrtávať položky','Dobrý začiatok!','Pracuješ na tom','Polovica hotová','Skoro tam!','Výborný profil!'],
+    li: ['Začni zaškrtávať položky','Dobrý začiatok!','Pracuješ na tom','Polovica hotová','Skoro tam!','Výborný profil!']
+  };
+  const colors = { ig: '#E1306C', fb: '#1877F2', li: '#0A66C2' };
+
+  function toggle(el, platform) {
+    el.classList.toggle('checked');
+    recalc(platform);
+  }
+
+  function recalc(platform) {
+    const checked = document.querySelectorAll(`#list-${platform} .check-item.checked`).length;
+    scores[platform] = checked;
+
+    document.getElementById(`score-${platform}`).textContent = checked;
+    const pct = checked / 10 * 100;
+    document.getElementById(`bar-${platform}`).style.width = pct + '%';
+
+    const li = Math.min(Math.floor(checked / 2), 5);
+    document.getElementById(`label-${platform}`).textContent = labels[platform][li];
+
+    const circle = document.getElementById(`circle-${platform}`);
+    circle.style.borderColor = checked === 10 ? '#22C55E' : checked >= 7 ? colors[platform] : '#E5E4DF';
+
+    const tabScore = document.getElementById(`tab-score-${platform}`);
+    tabScore.textContent = `${checked}/10`;
+
+    updateTotal();
+  }
+
+  function updateTotal() {
+    const total = scores.ig + scores.fb + scores.li;
+    document.getElementById('total-display').textContent = `${total} / 30`;
+  }
+
+  function resetPanel(platform) {
+    document.querySelectorAll(`#list-${platform} .check-item`).forEach(el => el.classList.remove('checked'));
+    recalc(platform);
+  }
+
+  function switchTab(platform) {
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+    document.querySelector(`.tab-btn[data-platform="${platform}"]`).classList.add('active');
+    document.getElementById(`panel-${platform}`).classList.add('active');
+  }
+</script>
+</body>
+</html>
